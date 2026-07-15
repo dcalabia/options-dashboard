@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Options Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --bg:      #0b1120;
+  --panel:   #111c2e;
+  --card:    #162032;
+  --border:  #1e2e45;
+  --accent:  #00e676;
+  --red:     #ff4455;
+  --yellow:  #ffc300;
+  --blue:    #4da6ff;
+  --text:    #dce8f5;
+  --muted:   #5b7a99;
+  --header:  #0d1626;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-size:13px;min-height:100vh}
+header{background:var(--header);border-bottom:1px solid var(--border);padding:14px 24px;display:flex;justify-content:space-between;align-items:center;position:relative}
+.logo{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:700;letter-spacing:1px}
+.logo span{color:var(--accent)}
+.hdr-right{display:flex;align-items:center;gap:14px}
+.sync-btn{background:var(--panel);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:11px;padding:6px 10px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.sync-btn:hover{border-color:var(--accent);color:var(--accent)}
+.dash-switch{position:relative}
+.dash-btn{background:none;border:none;color:var(--text);font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:700;letter-spacing:1px;cursor:pointer;display:flex;align-items:center;gap:4px}
+.dash-menu{position:absolute;top:calc(100% + 8px);left:0;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:6px;min-width:190px;display:none;z-index:100;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.dash-menu.open{display:block}
+.dash-menu-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;cursor:pointer;color:var(--text);text-decoration:none;font-size:13px}
+.dash-menu-item:hover{background:var(--panel)}
+.dash-menu-item.active{color:var(--accent)}
+
+main{max-width:1100px;margin:0 auto;padding:28px 20px 60px}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:22px;margin-bottom:24px}
+.panel h2{font-family:'Barlow Condensed',sans-serif;font-size:18px;letter-spacing:.5px;margin-bottom:16px;color:var(--text)}
+.panel h2 small{color:var(--muted);font-family:'Inter',sans-serif;font-size:11px;font-weight:400;letter-spacing:0;display:block;margin-top:2px}
+
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px;margin-bottom:16px}
+.f-field label{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+.f-field input,.f-field select{width:100%;background:var(--panel);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:9px 10px;font-size:13px;font-family:inherit;outline:none}
+.f-field input:focus,.f-field select:focus{border-color:var(--accent)}
+.calc-btn{background:var(--accent);color:#04150a;border:none;border-radius:8px;padding:11px 24px;font-size:13px;font-weight:700;cursor:pointer;letter-spacing:.3px}
+.calc-btn:hover{filter:brightness(1.08)}
+.calc-btn:disabled{opacity:.5;cursor:default}
+.err-box{background:rgba(255,68,85,.1);border:1px solid rgba(255,68,85,.3);color:var(--red);border-radius:8px;padding:10px 14px;font-size:12px;margin-top:14px}
+
+.result-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-top:18px}
+.result-cell{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:12px 14px}
+.result-cell .k{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.result-cell .v{font-size:17px;font-weight:700;font-family:'Barlow Condensed',sans-serif}
+.result-cell.pnl-pos .v{color:var(--accent)}
+.result-cell.pnl-neg .v{color:var(--red)}
+.save-row{display:flex;justify-content:space-between;align-items:center;margin-top:18px}
+.save-btn{background:var(--blue);color:#04101f;border:none;border-radius:8px;padding:10px 20px;font-size:13px;font-weight:700;cursor:pointer}
+.save-btn:hover{filter:brightness(1.08)}
+.save-msg{font-size:12px;color:var(--accent)}
+.approx-note{font-size:11px;color:var(--muted);margin-top:14px;line-height:1.5;border-top:1px solid var(--border);padding-top:12px}
+
+.trade-list{display:flex;flex-direction:column;gap:10px}
+.trade-row{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:12px 16px;cursor:pointer}
+.trade-row:hover{border-color:var(--muted)}
+.trade-row-hdr{display:flex;justify-content:space-between;align-items:center}
+.trade-row-l{display:flex;align-items:baseline;gap:10px}
+.trade-ticker{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700}
+.trade-sub{color:var(--muted);font-size:11px}
+.trade-pnl{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:700}
+.trade-pnl.pos{color:var(--accent)}
+.trade-pnl.neg{color:var(--red)}
+.trade-detail{display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--border)}
+.trade-detail.open{display:block}
+.detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-bottom:14px}
+.detail-cell .k{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
+.detail-cell .v{font-size:13px;font-weight:600}
+.tag-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+.tag{background:var(--card);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:2px 9px;font-size:11px;color:#8fa4b8;cursor:pointer}
+.tag.on{color:#ffd54a;border-color:rgba(255,213,74,.4)}
+.tag-inp{background:transparent;border:1px dashed var(--border);border-radius:12px;color:var(--text);padding:3px 10px;font-size:11px;width:70px}
+.tag-inp:focus{outline:none;border-color:var(--accent);width:120px}
+.notes-ta{width:100%;min-height:90px;background:#0e1526;border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:inherit;font-size:12px;padding:10px 12px;resize:vertical;outline:none}
+.notes-ta:focus{border-color:var(--accent)}
+.notes-status{font-size:10px;color:var(--accent);margin-top:4px;height:12px}
+.del-btn{background:none;border:none;color:var(--muted);font-size:11px;cursor:pointer;margin-top:8px}
+.del-btn:hover{color:var(--red)}
+.empty{color:var(--muted);font-size:12px;text-align:center;padding:30px 0}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:200}
+.modal-overlay.open{display:flex}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:22px;width:380px}
+.modal h3{font-size:15px;margin-bottom:6px}
+.modal p{color:var(--muted);font-size:12px;line-height:1.5;margin-bottom:14px}
+.modal input{width:100%;background:var(--panel);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:9px 10px;font-size:13px;margin-bottom:10px;outline:none}
+.modal input:focus{border-color:var(--accent)}
+.modal-actions{display:flex;gap:8px;margin-top:6px}
+.modal-actions button{flex:1;padding:9px 0;border-radius:6px;border:none;font-size:12px;font-weight:600;cursor:pointer}
+.modal-save{background:var(--accent);color:#04150a}
+.modal-cancel{background:var(--panel);color:var(--muted);border:1px solid var(--border) !important}
+.modal-msg{font-size:11px;margin-top:8px;min-height:14px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="dash-switch">
+    <button class="dash-btn" onclick="toggleDashMenu()">DALE <span style="color:var(--accent)">OPTIONS</span> SIM ▾</button>
+    <div class="dash-menu" id="dash-menu"></div>
+  </div>
+  <div class="hdr-right">
+    <button class="sync-btn" onclick="openKeyModal()">🔑 <span id="td-key-status">Twelve Data key</span></button>
+    <span style="color:var(--muted);font-size:11px" id="today-lbl"></span>
+  </div>
+</header>
+
+<main>
+  <div class="panel">
+    <h2>New Simulated Trade
+      <small>Theoretical Black-Scholes premium from historical underlying price + realized volatility — NOT real historical option quotes. Good for setup study, not P&amp;L accounting.</small>
+    </h2>
+    <div class="form-grid">
+      <div class="f-field"><label>Ticker</label><input id="f-ticker" placeholder="AAPL" style="text-transform:uppercase"></div>
+      <div class="f-field"><label>Type</label>
+        <select id="f-type"><option value="call">Call</option><option value="put">Put</option></select>
+      </div>
+      <div class="f-field"><label>Strike ($)</label><input id="f-strike" type="number" step="0.5" placeholder="150"></div>
+      <div class="f-field"><label>Expiration</label><input id="f-expiration" type="date"></div>
+      <div class="f-field"><label>Entry date</label><input id="f-entry" type="date"></div>
+      <div class="f-field"><label>Exit date</label><input id="f-exit" type="date"></div>
+      <div class="f-field"><label>Contracts</label><input id="f-contracts" type="number" min="1" step="1" value="1"></div>
+      <div class="f-field"><label>Risk-free rate (%)</label><input id="f-rate" type="number" step="0.1" value="5"></div>
+    </div>
+    <button class="calc-btn" id="calc-btn" onclick="calculate()">Calculate</button>
+    <div id="calc-err"></div>
+    <div id="result-box" style="display:none">
+      <div class="result-grid" id="result-grid"></div>
+      <div class="save-row">
+        <span class="save-msg" id="save-msg"></span>
+        <button class="save-btn" onclick="saveTrade()">Save as trade</button>
+      </div>
+      <div class="approx-note" id="approx-note"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Saved Trades <small id="trade-count-lbl"></small></h2>
+    <div class="trade-list" id="trade-list"></div>
+  </div>
+</main>
+
+<div class="modal-overlay" id="key-modal">
+  <div class="modal">
+    <h3>Twelve Data API key</h3>
+    <p>Free tier — 800 requests/day, no card required. Get one at
+      <a href="https://twelvedata.com/pricing" target="_blank" style="color:var(--blue)">twelvedata.com</a>
+      (Sign up → API key on your dashboard), then paste it below. Stored locally in this browser only.</p>
+    <input id="td-key-inp" placeholder="Your API key">
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeKeyModal()">Cancel</button>
+      <button class="modal-save" onclick="saveKey()">Save</button>
+    </div>
+    <div class="modal-msg" id="key-modal-msg"></div>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://mjsutoiamrjnotbyhdyh.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1qc3V0b2lhbXJqbm90YnloZHloIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1NjMyMTEsImV4cCI6MjA5NTEzOTIxMX0.oBeFaYYuroi5c96vVBC0GbBNNGgIsOI3Ja1ovd9Q2aw';
+const sbHeaders = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' };
+
+document.getElementById('today-lbl').textContent = new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+
+// ── Dashboard switcher (same pattern as the other dashboards) ──
+const DASHBOARDS = [
+  { label: "Health Dashboard",  icon: "💪", url: "https://dcalabia.github.io/master-dashboard/" },
+  { label: "Game Log",          icon: "🎯", url: "https://dcalabia.github.io/game-dashboard/" },
+  { label: "Habit Tracker",     icon: "✅", url: "https://dcalabia.github.io/habit-tracker/" },
+  { label: "Trading Dashboard", icon: "📈", url: "https://dcalabia.github.io/trading-dashboard/" },
+  { label: "Finance Dashboard", icon: "💰", url: "https://dcalabia.github.io/finance-dashboard/" },
+  { label: "Options Sim",       icon: "🧮", url: "#", active: true },
+];
+const menu = document.getElementById('dash-menu');
+DASHBOARDS.forEach(d => {
+  const a = document.createElement(d.active ? 'div' : 'a');
+  a.className = 'dash-menu-item' + (d.active ? ' active' : '');
+  if (!d.active) a.href = d.url;
+  a.innerHTML = `<span>${d.icon}</span><span>${d.label}</span>`;
+  menu.appendChild(a);
+});
+window.toggleDashMenu = () => menu.classList.toggle('open');
+document.addEventListener('click', e => {
+  if (!e.target.closest('.dash-switch')) menu.classList.remove('open');
+});
+
+// ── Twelve Data key (localStorage, same one-time-setup UX as the
+// Supabase config modal in game-dashboard) ──
+function tdKey(){ return localStorage.getItem('td-api-key') || ''; }
+function refreshKeyStatus(){
+  document.getElementById('td-key-status').textContent = tdKey() ? 'Key set ✓' : 'Twelve Data key';
+}
+window.openKeyModal = () => {
+  document.getElementById('td-key-inp').value = tdKey();
+  document.getElementById('key-modal-msg').textContent = '';
+  document.getElementById('key-modal').classList.add('open');
+};
+window.closeKeyModal = () => document.getElementById('key-modal').classList.remove('open');
+window.saveKey = () => {
+  const v = document.getElementById('td-key-inp').value.trim();
+  if (!v) { document.getElementById('key-modal-msg').textContent = 'Enter a key.'; return; }
+  localStorage.setItem('td-api-key', v);
+  refreshKeyStatus();
+  document.getElementById('key-modal-msg').style.color = 'var(--accent)';
+  document.getElementById('key-modal-msg').textContent = 'Saved.';
+  setTimeout(closeKeyModal, 600);
+};
+refreshKeyStatus();
+
+// ── Black-Scholes ──
+function erf(x){
+  const sign = x < 0 ? -1 : 1; x = Math.abs(x);
+  const a1=0.254829592,a2=-0.284496736,a3=1.421413741,a4=-1.453152027,a5=1.061405429,p=0.3275911;
+  const t = 1/(1+p*x);
+  const y = 1-(((((a5*t+a4)*t)+a3)*t+a2)*t+a1)*t*Math.exp(-x*x);
+  return sign*y;
+}
+function normCDF(x){ return 0.5*(1+erf(x/Math.SQRT2)); }
+function blackScholes(S,K,T,r,sigma,type){
+  if (T <= 0) return type==='call' ? Math.max(S-K,0) : Math.max(K-S,0);
+  if (sigma <= 0) sigma = 0.3; // guard: flat/insufficient history
+  const d1 = (Math.log(S/K)+(r+sigma*sigma/2)*T)/(sigma*Math.sqrt(T));
+  const d2 = d1-sigma*Math.sqrt(T);
+  return type==='call'
+    ? S*normCDF(d1)-K*Math.exp(-r*T)*normCDF(d2)
+    : K*Math.exp(-r*T)*normCDF(-d2)-S*normCDF(-d1);
+}
+function realizedVol(closes){ // oldest -> newest, needs >=2
+  const rets=[];
+  for(let i=1;i<closes.length;i++) rets.push(Math.log(closes[i]/closes[i-1]));
+  if (!rets.length) return 0.3;
+  const mean=rets.reduce((a,b)=>a+b,0)/rets.length;
+  const variance=rets.reduce((a,b)=>a+(b-mean)**2,0)/Math.max(rets.length-1,1);
+  return Math.sqrt(variance)*Math.sqrt(252);
+}
+
+function addDays(iso,n){ const d=new Date(iso+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); }
+function yearsBetween(a,b){ return (new Date(b+'T00:00:00Z')-new Date(a+'T00:00:00Z'))/(1000*60*60*24*365.25); }
+
+async function fetchCloses(ticker,startDate,endDate){
+  const key = tdKey();
+  if (!key) throw new Error('Set a Twelve Data API key first (top right).');
+  const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(ticker)}`
+    + `&interval=1day&start_date=${startDate}&end_date=${endDate}&order=ASC&apikey=${encodeURIComponent(key)}`;
+  const resp = await fetch(url);
+  const json = await resp.json();
+  if (json.status === 'error') throw new Error(json.message || 'Twelve Data error');
+  if (!json.values || !json.values.length) throw new Error(`No price data for "${ticker}" in that range.`);
+  return json.values.map(v => ({ date: v.datetime, close: +v.close })).sort((a,b)=>a.date<b.date?-1:1);
+}
+function closeOnOrBefore(rows,dateIso){
+  for (let i=rows.length-1;i>=0;i--) if (rows[i].date<=dateIso) return rows[i];
+  return null;
+}
+function trailingVol(rows,dateIso,window){
+  const upto = rows.filter(r=>r.date<=dateIso).slice(-window-1);
+  return realizedVol(upto.map(r=>r.close));
+}
+
+let LAST_CALC = null;
+
+async function calculate(){
+  const errBox=document.getElementById('calc-err'); errBox.innerHTML='';
+  const box=document.getElementById('result-box'); box.style.display='none';
+  const btn=document.getElementById('calc-btn');
+
+  const ticker = document.getElementById('f-ticker').value.trim().toUpperCase();
+  const type = document.getElementById('f-type').value;
+  const strike = +document.getElementById('f-strike').value;
+  const expiration = document.getElementById('f-expiration').value;
+  const entryDate = document.getElementById('f-entry').value;
+  const exitDate = document.getElementById('f-exit').value;
+  const contracts = +document.getElementById('f-contracts').value || 1;
+  const rate = (+document.getElementById('f-rate').value || 5) / 100;
+
+  if (!ticker || !strike || !expiration || !entryDate || !exitDate) {
+    errBox.innerHTML = '<div class="err-box">Fill in ticker, strike, expiration, entry date, and exit date.</div>';
+    return;
+  }
+  if (exitDate < entryDate) {
+    errBox.innerHTML = '<div class="err-box">Exit date is before entry date.</div>';
+    return;
+  }
+
+  btn.disabled = true; btn.textContent = 'Calculating…';
+  try {
+    const fetchStart = addDays(entryDate, -50); // buffer for a 20-trading-day vol window
+    const rows = await fetchCloses(ticker, fetchStart, exitDate > expiration ? exitDate : expiration > exitDate ? expiration : exitDate);
+
+    const entryRow = closeOnOrBefore(rows, entryDate);
+    const exitRow = closeOnOrBefore(rows, exitDate);
+    if (!entryRow) throw new Error(`No price on/before entry date ${entryDate}.`);
+    if (!exitRow) throw new Error(`No price on/before exit date ${exitDate}.`);
+
+    const entryVol = trailingVol(rows, entryDate, 20);
+    const exitVol = trailingVol(rows, exitDate, 20);
+    const T_entry = Math.max(yearsBetween(entryDate, expiration), 0);
+    const T_exit = Math.max(yearsBetween(exitDate, expiration), 0);
+
+    const entryPremium = blackScholes(entryRow.close, strike, T_entry, rate, entryVol, type);
+    const exitPremium = blackScholes(exitRow.close, strike, T_exit, rate, exitVol, type);
+    const pnl = (exitPremium - entryPremium) * contracts * 100;
+    const pnlPct = entryPremium > 0 ? (pnl / (entryPremium*contracts*100)) * 100 : null;
+
+    LAST_CALC = {
+      ticker, option_type: type, strike, expiration, entry_date: entryDate, exit_date: exitDate,
+      contracts, rate_pct: rate*100,
+      entry_underlying: entryRow.close, exit_underlying: exitRow.close,
+      entry_premium: entryPremium, exit_premium: exitPremium,
+      entry_iv: entryVol*100, exit_iv: exitVol*100,
+      pnl, pnl_pct: pnlPct
+    };
+
+    const cells = [
+      ['Entry underlying', '$'+entryRow.close.toFixed(2)+' ('+entryRow.date+')'],
+      ['Exit underlying', '$'+exitRow.close.toFixed(2)+' ('+exitRow.date+')'],
+      ['Entry premium', '$'+entryPremium.toFixed(2)],
+      ['Exit premium', '$'+exitPremium.toFixed(2)],
+      ['Entry IV (realized)', (entryVol*100).toFixed(1)+'%'],
+      ['Exit IV (realized)', (exitVol*100).toFixed(1)+'%'],
+      ['P&L', (pnl>=0?'+':'−')+'$'+Math.abs(pnl).toFixed(2), pnl>=0?'pnl-pos':'pnl-neg'],
+      ['P&L %', pnlPct!=null ? (pnlPct>=0?'+':'')+pnlPct.toFixed(1)+'%' : '—', pnl>=0?'pnl-pos':'pnl-neg'],
+    ];
+    document.getElementById('result-grid').innerHTML = cells.map(([k,v,cls])=>
+      `<div class="result-cell ${cls||''}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+    document.getElementById('approx-note').textContent =
+      `Theoretical Black-Scholes premium, r=${(rate*100).toFixed(1)}%, volatility = ${entryVol===exitVol?'':'entry/exit '}realized vol from the trailing 20 trading days ending on each date. Not a real historical quote — treat as directional setup study.`;
+    document.getElementById('save-msg').textContent = '';
+    box.style.display = 'block';
+  } catch(e) {
+    errBox.innerHTML = `<div class="err-box">${String(e.message||e)}</div>`;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Calculate';
+  }
+}
+
+async function saveTrade(){
+  if (!LAST_CALC) return;
+  const msg = document.getElementById('save-msg');
+  msg.style.color = 'var(--muted)'; msg.textContent = 'Saving…';
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/options_trades`, {
+      method: 'POST', headers: { ...sbHeaders, Prefer: 'return=representation' },
+      body: JSON.stringify(LAST_CALC)
+    });
+    if (!r.ok) throw new Error('HTTP '+r.status);
+    msg.style.color = 'var(--accent)'; msg.textContent = 'Saved ✓';
+    loadTrades();
+  } catch(e) {
+    msg.style.color = 'var(--red)'; msg.textContent = 'Save failed: '+e.message;
+  }
+}
+
+// ── Saved trades list ──
+let ALL_OPT_TRADES = [];
+const OPT_PRESET_TAGS = ['Winners','Losers','Best Lessons','Must Watch','To Edit'];
+
+async function loadTrades(){
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/options_trades?select=*&order=entry_date.desc,id.desc`, { headers: sbHeaders, cache:'no-store' });
+    ALL_OPT_TRADES = await r.json();
+  } catch(e) { ALL_OPT_TRADES = []; }
+  renderTrades();
+}
+
+function renderTrades(){
+  const list = document.getElementById('trade-list');
+  document.getElementById('trade-count-lbl').textContent = ALL_OPT_TRADES.length ? `(${ALL_OPT_TRADES.length})` : '';
+  if (!ALL_OPT_TRADES.length) { list.innerHTML = '<div class="empty">No saved trades yet — calculate one above and save it.</div>'; return; }
+  list.innerHTML = ALL_OPT_TRADES.map(t => {
+    const pnl = +t.pnl; const pos = pnl >= 0;
+    const tags = t.tags ? t.tags.split(',').map(s=>s.trim()).filter(Boolean) : [];
+    return `<div class="trade-row" id="row-${t.id}">
+      <div class="trade-row-hdr" onclick="toggleRow(${t.id})">
+        <div class="trade-row-l">
+          <span class="trade-ticker">${esc(t.ticker)}</span>
+          <span class="trade-sub">${esc(t.option_type).toUpperCase()} $${t.strike} exp ${esc(t.expiration)} · ${esc(t.entry_date)} → ${esc(t.exit_date)}</span>
+        </div>
+        <span class="trade-pnl ${pos?'pos':'neg'}">${pos?'+':'−'}$${Math.abs(pnl).toFixed(2)}</span>
+      </div>
+      <div class="trade-detail" id="detail-${t.id}">
+        <div class="detail-grid">
+          <div class="detail-cell"><div class="k">Contracts</div><div class="v">${t.contracts}</div></div>
+          <div class="detail-cell"><div class="k">Entry premium</div><div class="v">$${(+t.entry_premium).toFixed(2)}</div></div>
+          <div class="detail-cell"><div class="k">Exit premium</div><div class="v">$${(+t.exit_premium).toFixed(2)}</div></div>
+          <div class="detail-cell"><div class="k">Entry underlying</div><div class="v">$${(+t.entry_underlying).toFixed(2)}</div></div>
+          <div class="detail-cell"><div class="k">Exit underlying</div><div class="v">$${(+t.exit_underlying).toFixed(2)}</div></div>
+          <div class="detail-cell"><div class="k">P&amp;L %</div><div class="v">${t.pnl_pct!=null?(+t.pnl_pct).toFixed(1)+'%':'—'}</div></div>
+        </div>
+        <div class="tag-row" id="tags-${t.id}">
+          ${OPT_PRESET_TAGS.map(p=>`<span class="tag${tags.includes(p)?' on':''}" onclick="toggleTag(event,${t.id},'${p}')">${p}</span>`).join('')}
+          ${tags.filter(x=>!OPT_PRESET_TAGS.includes(x)).map(x=>`<span class="tag on" onclick="toggleTag(event,${t.id},'${esc(x)}')">${esc(x)} ✕</span>`).join('')}
+          <input class="tag-inp" placeholder="+ tag" onclick="event.stopPropagation()"
+            onkeydown="if(event.key==='Enter'){addTag(${t.id},this.value);this.value='';event.stopPropagation();}">
+        </div>
+        <textarea class="notes-ta" placeholder="Review notes for this simulated trade…" onclick="event.stopPropagation()"
+          onblur="saveNote(${t.id},this.value)">${esc(t.review_note||'')}</textarea>
+        <div class="notes-status" id="note-status-${t.id}"></div>
+        <button class="del-btn" onclick="event.stopPropagation();deleteTrade(${t.id})">Delete this trade</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function esc(s){ return String(s??'').replace(/</g,'&lt;'); }
+
+window.toggleRow = (id) => {
+  document.getElementById(`detail-${id}`).classList.toggle('open');
+};
+
+async function patchOptTrade(id,payload){
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/options_trades?id=eq.${id}`, {
+      method:'PATCH', headers: sbHeaders, body: JSON.stringify(payload)
+    });
+    return r.ok;
+  } catch(e) { return false; }
+}
+
+window.toggleTag = async (ev,id,tag) => {
+  ev.stopPropagation();
+  const t = ALL_OPT_TRADES.find(x=>x.id===id);
+  const tags = t.tags ? t.tags.split(',').map(s=>s.trim()).filter(Boolean) : [];
+  const i = tags.indexOf(tag);
+  if (i>=0) tags.splice(i,1); else tags.push(tag);
+  t.tags = tags.join(',');
+  await patchOptTrade(id,{tags:t.tags});
+  renderTrades();
+  document.getElementById(`detail-${id}`).classList.add('open');
+};
+
+window.addTag = async (id,val) => {
+  val = val.trim(); if (!val) return;
+  const t = ALL_OPT_TRADES.find(x=>x.id===id);
+  const tags = t.tags ? t.tags.split(',').map(s=>s.trim()).filter(Boolean) : [];
+  if (!tags.includes(val)) tags.push(val);
+  t.tags = tags.join(',');
+  await patchOptTrade(id,{tags:t.tags});
+  renderTrades();
+  document.getElementById(`detail-${id}`).classList.add('open');
+};
+
+window.saveNote = async (id,val) => {
+  const status = document.getElementById(`note-status-${id}`);
+  const t = ALL_OPT_TRADES.find(x=>x.id===id);
+  if ((t.review_note||'') === val) return;
+  status.textContent = 'saving…';
+  const ok = await patchOptTrade(id,{review_note:val});
+  t.review_note = val;
+  status.textContent = ok ? 'saved ✓' : 'save failed';
+  setTimeout(()=>{ if(status.textContent==='saved ✓') status.textContent=''; },1500);
+};
+
+window.deleteTrade = async (id) => {
+  if (!confirm('Delete this simulated trade?')) return;
+  await fetch(`${SUPABASE_URL}/rest/v1/options_trades?id=eq.${id}`, { method:'DELETE', headers: sbHeaders });
+  ALL_OPT_TRADES = ALL_OPT_TRADES.filter(x=>x.id!==id);
+  renderTrades();
+};
+
+loadTrades();
+</script>
+</body>
+</html>
