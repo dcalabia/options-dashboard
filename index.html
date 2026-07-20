@@ -105,6 +105,59 @@ main{max-width:1100px;margin:0 auto;padding:28px 20px 60px}
 </style>
 </head>
 <body>
+<div id="sb-login-overlay" style="display:none;position:fixed;inset:0;background:rgba(5,8,14,.94);z-index:9999;align-items:center;justify-content:center">
+  <div style="background:#0d1420;border:1px solid #1e2e45;border-radius:12px;padding:28px;width:320px;box-sizing:border-box">
+    <div style="font-size:16px;font-weight:700;color:#dce7f2">&#128274; Options Dashboard</div>
+    <div style="font-size:11px;color:#5b7a99;margin:4px 0 16px">Sign in to load your data</div>
+    <input id="sb-login-email" type="email" placeholder="Email" autocomplete="username"
+      style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:9px 10px;background:#101a2b;border:1px solid #1e2e45;border-radius:6px;color:#dce7f2;font-size:13px;outline:none"
+      onkeydown="if(event.key==='Enter')document.getElementById('sb-login-pw').focus()">
+    <input id="sb-login-pw" type="password" placeholder="Password" autocomplete="current-password"
+      style="width:100%;box-sizing:border-box;margin-bottom:12px;padding:9px 10px;background:#101a2b;border:1px solid #1e2e45;border-radius:6px;color:#dce7f2;font-size:13px;outline:none"
+      onkeydown="if(event.key==='Enter')sbLogin()">
+    <button onclick="sbLogin()" style="width:100%;padding:9px;background:#1f6feb;border:none;border-radius:6px;color:#fff;font-weight:600;font-size:13px;cursor:pointer">Sign in</button>
+    <div id="sb-login-msg" style="font-size:11px;color:#f87171;margin-top:8px;min-height:14px"></div>
+  </div>
+</div>
+<script>
+// Supabase Auth gate - session shared across dcalabia.github.io
+const SB_SESS_KEY='sb-auth-session';
+let SB_TOKEN=null,SB_REFRESH_T=null;
+function sbCfg(){return {url:SUPABASE_URL,key:SUPABASE_KEY};}
+function sbScheduleRefresh(s){clearTimeout(SB_REFRESH_T);const ms=Math.max(60e3,(s.expires_at*1000-Date.now())-5*60*1000);SB_REFRESH_T=setTimeout(()=>sbRefresh(s.refresh_token),ms);}
+async function sbRefresh(rt){const c=sbCfg();try{
+  const r=await fetch(c.url+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:rt})});
+  if(!r.ok)return false;const s=await r.json();
+  localStorage.setItem(SB_SESS_KEY,JSON.stringify(s));SB_TOKEN=s.access_token;sbHeaders.Authorization='Bearer '+SB_TOKEN;sbScheduleRefresh(s);return true;
+}catch(e){return false;}}
+function sbQueueLogin(){document.addEventListener('DOMContentLoaded',()=>{const ov=document.getElementById('sb-login-overlay');if(ov)ov.style.display='flex';});}
+(function(){try{
+  const raw=localStorage.getItem(SB_SESS_KEY);
+  if(!raw){sbQueueLogin();return;}
+  const s=JSON.parse(raw);
+  if(s.expires_at*1000-Date.now()>5*60*1000){SB_TOKEN=s.access_token;sbScheduleRefresh(s);return;}
+  sbRefresh(s.refresh_token).then(ok=>{
+    if(!ok){sbQueueLogin();return;}
+    if(!sessionStorage.getItem('sb-reloaded')){sessionStorage.setItem('sb-reloaded','1');location.reload();}
+  });
+}catch(e){sbQueueLogin();}})();
+setTimeout(()=>sessionStorage.removeItem('sb-reloaded'),10000);
+async function sbLogin(){
+  const c=sbCfg();const msg=document.getElementById('sb-login-msg');
+  const email=document.getElementById('sb-login-email').value.trim();
+  const pw=document.getElementById('sb-login-pw').value;
+  if(!email||!pw){msg.textContent='Email and password required';return;}
+  msg.textContent='Signing in…';
+  try{
+    const r=await fetch(c.url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},body:JSON.stringify({email,password:pw})});
+    const s=await r.json();
+    if(!r.ok||!s.access_token)throw new Error(s.error_description||s.msg||'Sign-in failed');
+    localStorage.setItem(SB_SESS_KEY,JSON.stringify(s));
+    location.reload();
+  }catch(e){msg.textContent='✗ '+e.message;}
+}
+</script>
+
 
 <header>
   <div class="dash-switch">
@@ -170,7 +223,7 @@ main{max-width:1100px;margin:0 auto;padding:28px 20px 60px}
 <script>
 const SUPABASE_URL = 'https://mjsutoiamrjnotbyhdyh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1qc3V0b2lhbXJqbm90YnloZHloIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1NjMyMTEsImV4cCI6MjA5NTEzOTIxMX0.oBeFaYYuroi5c96vVBC0GbBNNGgIsOI3Ja1ovd9Q2aw';
-const sbHeaders = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' };
+const sbHeaders = { apikey: SUPABASE_KEY, Authorization: 'Bearer '+(SB_TOKEN||SUPABASE_KEY), 'Content-Type': 'application/json' };
 
 document.getElementById('today-lbl').textContent = new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
 
